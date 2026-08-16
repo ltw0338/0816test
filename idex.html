@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>청소당번 뽑기</title>
+  
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/css3-libraries/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <!-- SweetAlert2 CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+
+  <style>
+    @keyframes pulse-subtle {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .animate-pulse-subtle {
+      animation: pulse-subtle 0.6s ease-in-out infinite;
+    }
+    
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.3) translateY(20px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 min-h-screen flex items-center justify-center p-4">
+
+  <div class="container max-w-lg">
+    <!-- Card Container -->
+    <div class="card border-0 shadow-2xl rounded-3xl overflow-hidden bg-white/90 backdrop-blur-md transition-all duration-300">
+      
+      <!-- Card Header -->
+      <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 p-8 text-center text-white relative overflow-hidden">
+        <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-white/10 rounded-full blur-xl"></div>
+        <div class="absolute -left-6 -top-6 w-24 h-24 bg-white/10 rounded-full blur-xl"></div>
+        
+        <span class="inline-block px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-semibold tracking-wider uppercase mb-2 text-indigo-100 border border-white/20">
+          Smart Classroom Tools
+        </span>
+        <h1 class="text-3xl font-extrabold tracking-tight flex items-center justify-center gap-2 mb-1">
+          <i class="bi bi-stars text-yellow-300"></i> 오늘의 청소당번 <i class="bi bi-stars text-yellow-300"></i>
+        </h1>
+        <p class="text-indigo-100 text-sm font-light">1번부터 30번 중 랜덤으로 5명을 추첨합니다</p>
+      </div>
+
+      <!-- Card Body -->
+      <div class="card-body p-6 sm:p-8">
+        
+        <!-- Display Area -->
+        <div id="displayArea" class="min-h-[160px] bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-wrap items-center justify-center gap-3 transition-all duration-300 relative">
+          <div id="placeholder" class="text-center text-slate-400 my-auto">
+            <i class="bi bi-person-bounding-box text-4xl block mb-2 text-slate-300"></i>
+            <span class="text-sm font-medium">하단의 버튼을 눌러 추첨을 시작하세요.</span>
+          </div>
+        </div>
+
+        <!-- Progress Bar (Hidden by default) -->
+        <div id="progressContainer" class="w-full bg-slate-100 rounded-full h-2 mt-4 hidden overflow-hidden">
+          <div id="progressBar" class="bg-indigo-600 h-2 rounded-full transition-all duration-100" style="width: 0%"></div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 gap-3 mt-6">
+          <button id="drawBtn" onclick="startDrawProcess()" class="btn btn-primary bg-indigo-600 hover:bg-indigo-700 border-0 py-3.5 px-4 rounded-xl font-bold text-base shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0">
+            <i class="bi bi-shuffle text-lg"></i> 추첨하기
+          </button>
+          
+          <button id="resetBtn" onclick="resetDraw()" class="btn btn-light bg-slate-100 hover:bg-slate-200 text-slate-700 border-0 py-3.5 px-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all duration-200">
+            <i class="bi bi-arrow-counterclockwise text-lg"></i> 초기화
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Card Footer -->
+      <div class="card-footer bg-slate-50 border-0 py-3 px-6 text-center">
+        <span class="text-xs text-slate-400 font-medium">
+          <i class="bi bi-shield-check text-indigo-500 me-1"></i> 공정한 공학적 난수 생성 알고리즘 적용
+        </span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SweetAlert2 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script>
+    const TOTAL_STUDENTS = 30;
+    const SELECT_COUNT = 5;
+    let isDrawing = false;
+
+    // 랜덤 번호 추출 함수 (중복 없음)
+    function getRandomNumbers(total, count) {
+      const numbers = Array.from({ length: total }, (_, i) => i + 1);
+      for (let i = numbers.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+      }
+      return numbers.slice(0, count).sort((a, b) => a - b);
+    }
+
+    // 추첨 시작 메인 프로세스
+    function startDrawProcess() {
+      if (isDrawing) return;
+
+      const displayArea = document.getElementById('displayArea');
+      const hasPreviousResult = displayArea.querySelector('.number-badge') !== null;
+
+      if (hasPreviousResult) {
+        Swal.fire({
+          title: '다시 추첨하시겠습니까?',
+          text: '기존 추첨 결과는 삭제됩니다.',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonColor: '#4F46E5',
+          cancelButtonColor: '#94A3B8',
+          confirmButtonText: '네, 추첨합니다',
+          cancelButtonText: '취소',
+          customClass: { popup: 'rounded-2xl' }
+        }).then((result) => {
+          if (result.isConfirmed) {
+            executeDrawAnimation();
+          }
+        });
+      } else {
+        executeDrawAnimation();
+      }
+    }
+
+    // 추첨 애니메이션 실행
+    function executeDrawAnimation() {
+      isDrawing = true;
+      const drawBtn = document.getElementById('drawBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const displayArea = document.getElementById('displayArea');
+      const progressContainer = document.getElementById('progressContainer');
+      const progressBar = document.getElementById('progressBar');
+
+      drawBtn.disabled = true;
+      resetBtn.disabled = true;
+      drawBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+      displayArea.innerHTML = '';
+      progressContainer.classList.remove('hidden');
+      progressBar.style.width = '0%';
+
+      const selectedNumbers = getRandomNumbers(TOTAL_STUDENTS, SELECT_COUNT);
+      let duration = 0;
+      const totalDuration = 2000; // 2초간 샤플
+      const intervalTime = 70;
+
+      const shuffleInterval = setInterval(() => {
+        duration += intervalTime;
+        const progressPercentage = Math.min((duration / totalDuration) * 100, 100);
+        progressBar.style.width = `${progressPercentage}%`;
+
+        // 임시 난수 노출
+        const tempNumbers = getRandomNumbers(TOTAL_STUDENTS, SELECT_COUNT);
+        displayArea.innerHTML = tempNumbers.map(num => `
+          <div class="w-14 h-14 rounded-2xl bg-indigo-50 border-2 border-indigo-200 text-indigo-400 font-extrabold text-xl flex items-center justify-center opacity-60 scale-95 transition-all">
+            ${num}
+          </div>
+        `).join('');
+
+        if (duration >= totalDuration) {
+          clearInterval(shuffleInterval);
+          progressContainer.classList.add('hidden');
+          renderFinalResult(selectedNumbers);
+        }
+      }, intervalTime);
+    }
+
+    // 최종 결과 렌더링
+    function renderFinalResult(numbers) {
+      const displayArea = document.getElementById('displayArea');
+      const drawBtn = document.getElementById('drawBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      displayArea.innerHTML = '';
+
+      numbers.forEach((num, index) => {
+        setTimeout(() => {
+          const badge = document.createElement('div');
+          badge.className = 'number-badge animate-pop-in w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 border border-white/20';
+          badge.innerHTML = `<span>${num}</span>`;
+          displayArea.appendChild(badge);
+
+          // 마지막 번호 등장 후 SweetAlert2 알림
+          if (index === numbers.length - 1) {
+            setTimeout(() => {
+              isDrawing = false;
+              drawBtn.disabled = false;
+              resetBtn.disabled = false;
+              drawBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+
+              Swal.fire({
+                title: '🎉 당번 추첨 완료!',
+                html: `
+                  <div class="py-3">
+                    <p class="text-slate-600 mb-3">오늘의 청소당번 학생 번호입니다</p>
+                    <div class="flex justify-center gap-2">
+                      ${numbers.map(n => `<span class="px-3 py-1.5 bg-indigo-100 text-indigo-700 rounded-lg font-bold text-lg">${n}번</span>`).join('')}
+                    </div>
+                  </div>
+                `,
+                icon: 'success',
+                confirmButtonColor: '#4F46E5',
+                confirmButtonText: '확인',
+                customClass: { popup: 'rounded-2xl' }
+              });
+            }, 300);
+          }
+        }, index * 150);
+      });
+    }
+
+    // 초기화 기능
+    function resetDraw() {
+      if (isDrawing) return;
+
+      const displayArea = document.getElementById('displayArea');
+      const hasResult = displayArea.querySelector('.number-badge') !== null;
+
+      if (!hasResult) {
+        Swal.fire({
+          toast: true,
+          position: 'top',
+          icon: 'info',
+          title: '초기화할 내용이 없습니다.',
+          showConfirmButton: false,
+          timer: 1500
+        });
+        return;
+      }
+
+      Swal.fire({
+        title: '초기화하시겠습니까?',
+        text: '추첨 결과가 모두 사라집니다.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#EF4444',
+        cancelButtonColor: '#94A3B8',
+        confirmButtonText: '초기화',
+        cancelButtonText: '취소',
+        customClass: { popup: 'rounded-2xl' }
+      }).then((result) => {
+        if (result.isConfirmed) {
+          displayArea.innerHTML = `
+            <div id="placeholder" class="text-center text-slate-400 my-auto">
+              <i class="bi bi-person-bounding-box text-4xl block mb-2 text-slate-300"></i>
+              <span class="text-sm font-medium">하단의 버튼을 눌러 추첨을 시작하세요.</span>
+            </div>
+          `;
+          Swal.fire({
+            toast: true,
+            position: 'top',
+            icon: 'success',
+            title: '초기화되었습니다.',
+            showConfirmButton: false,
+            timer: 1200
+          });
+        }
+      });
+    }
+  </script>
+
+</body>
+</html>
